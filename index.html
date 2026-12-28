@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flashcards de Regência</title>
+<style>
+:root{--bg:#f4f5fb;--card:#fff;--back:#eef0ff;--text:#1d2033;--muted:#5f647d;--accent:#4f46e5;--line:#d9dcec;--ok:#15803d;--no:#b91c1c}
+@media (prefers-color-scheme:dark){:root{--bg:#12131c;--card:#1c1e2b;--back:#262945;--text:#eceefa;--muted:#a3a8c3;--accent:#8b85ff;--line:#32354a;--ok:#4ade80;--no:#f87171}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.4rem;margin:0 0 4px;text-align:center}
+p.sub{margin:0 0 16px;text-align:center;color:var(--muted)}
+button{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:16px 0 6px}
+.bar div{height:100%;width:0;background:var(--accent);transition:width .2s}
+#status{font-size:.9rem;color:var(--muted);text-align:center;margin-bottom:12px}
+#card{width:100%;min-height:270px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;border-radius:18px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+#card.back{background:var(--back)}
+.word{font-size:2rem;font-weight:700;overflow-wrap:anywhere}
+.preps{font-size:1.7rem;font-weight:700;color:var(--accent)}
+.hint,.small{color:var(--muted);font-size:.9rem}
+.example{font-style:italic;line-height:1.5}
+.grade{margin-top:12px}
+.grade button{flex:1;font-weight:600}
+#no{color:var(--no)}#yes{color:var(--ok)}
+.nav{margin-top:12px}
+details{margin-top:28px}
+summary{cursor:pointer;font-weight:600}
+input[type=search]{width:100%;margin:12px 0;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit}
+ul{list-style:none;padding:0;margin:0}
+li{padding:9px 2px;border-bottom:1px solid var(--line)}
+select,textarea{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+textarea{width:100%;min-height:90px;margin-top:10px;resize:vertical}
+label.pick{display:flex;gap:8px;align-items:flex-start;padding:6px 0}
+#options{display:grid;gap:8px;margin-top:12px}
+#options button.right{border-color:var(--ok);border-width:2px;color:var(--ok);font-weight:700}
+#options button.wrongpick{border-color:var(--no);border-width:2px;color:var(--no)}
+#options button:disabled{opacity:1}
+li.note{white-space:pre-wrap}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Regência Verbal e Nominal</h1>
+  <p class="sub">Qual é a regência?</p>
+
+  <div class="row" style="margin-bottom:8px">
+    <select id="type" aria-label="Conteúdo">
+      <option value="all">Nominal e verbal</option>
+      <option value="n">Só nominal</option>
+      <option value="v">Só verbal</option>
+    </select>
+    <select id="mode" aria-label="Modo de estudo">
+      <option value="flip">Virar cartão</option>
+      <option value="quiz">Alternativas</option>
+    </select>
+  </div>
+
+  <div class="row">
+    <button id="all">Recomeçar</button>
+    <button id="shuffle">Embaralhar</button>
+    <button id="wrong">Revisar erros</button>
+    <button id="reset">Zerar progresso</button>
+  </div>
+
+  <div class="bar"><div id="fill"></div></div>
+  <div id="status" aria-live="polite"></div>
+
+  <button id="card" aria-live="polite"></button>
+
+  <div id="options"></div>
+
+  <div class="row grade">
+    <button id="no">✗ Errei</button>
+    <button id="yes">✓ Acertei</button>
+  </div>
+  <div class="row nav">
+    <button id="prev">← Anterior</button>
+    <button id="next">Próximo →</button>
+  </div>
+  <p class="small" style="text-align:center">Teclado: espaço vira · ← → navega · 1 errei · 2 acertei</p>
+
+  <details id="noteBox">
+    <summary id="noteTitle">Anotação deste cartão</summary>
+    <textarea id="note" aria-label="Anotação deste cartão" placeholder="Escreva aqui. Salva sozinho neste navegador."></textarea>
+  </details>
+
+  <details>
+    <summary>Minhas anotações</summary>
+    <textarea id="general" aria-label="Anotações gerais" placeholder="Anotações gerais"></textarea>
+    <ul id="notes"></ul>
+    <p><button id="export">Baixar anotações (.txt)</button></p>
+  </details>
+
+  <details>
+    <summary>Escolher cartões</summary>
+    <p class="row"><button id="pickAll">Marcar todos</button><button id="pickNone">Desmarcar todos</button></p>
+    <div id="picks"></div>
+  </details>
+
+  <details>
+    <summary>Ver lista completa</summary>
+    <input type="search" id="search" placeholder="Buscar palavra ou preposição" aria-label="Buscar">
+    <ul id="list"></ul>
+  </details>
+</main>
+
+<script>
+// [palavra, preposições, exemplo] — edite aqui para mudar os cartões
+const CARDS = [
+["Acostumado","a, com","Estou acostumado a acordar cedo."],
+["Acessível","a","O curso é acessível a todos."],
+["Admiração","a, por","Tenho admiração por minha professora."],
+["Aflito","com, por","Ela está aflita com a demora."],
+["Alheio","a, de","Ele vive alheio a tudo."],
+["Alusão (Alusivo)","a","O texto faz alusão a um mito grego."],
+["Analogia","com, de, entre","Há analogia entre os dois casos."],
+["Análogo","a","Este problema é análogo ao anterior."],
+["Apaixonado","por","Sou apaixonado por música."],
+["Ansioso","de, para, por","Estamos ansiosos por notícias."],
+["Ânsia","de, por","A ânsia de vencer o movia."],
+["Antipatia","a, contra, por","Sentia antipatia por fofocas."],
+["Apto","a, para","Ela está apta para o cargo."],
+["Atencioso","com, para com","Ele é atencioso com os clientes."],
+["Aversão","a, para, por","Tenho aversão a injustiças."],
+["Ávido","de","O menino era ávido de conhecimento."],
+["Bacharel","em","Ela é bacharel em Direito."],
+["Capaz / Capacidade","de, para","Você é capaz de passar."],
+["Coerente","com","Sua atitude é coerente com o discurso."],
+["(In)compatível","com","O programa é incompatível com o sistema."],
+["Concomitante","com","A greve foi concomitante com a eleição."],
+["Contemporâneo","a, de","Machado foi contemporâneo de Alencar."],
+["Contente","em, de, com, por","Fiquei contente com o resultado."],
+["Contíguo","a","A sala é contígua à cozinha."],
+["Contrário","a","Sou contrário a essa medida."],
+["Curioso","de, por","Estava curioso por saber a resposta."],
+["Desejo / Desejoso","de","Tinha desejo de viajar."],
+["Desgostoso","com, de","Ficou desgostoso com a notícia."],
+["Desprezo","a, de, por","Demonstrou desprezo pelo perigo."],
+["Devoção","a, para com, por","Sua devoção à família é grande."],
+["Devoto","a, de","Ele é devoto de São Jorge."],
+["Dúvida","acerca de, de, em, sobre","Tenho uma dúvida sobre a matéria."],
+["Duvidoso","de, em","Estava duvidoso do próprio êxito."],
+["Escasso","de","O sertão é escasso de chuvas."],
+["Grato","a, por","Sou grato a você por tudo."],
+["Hábil","em","Ele é hábil em negociar."],
+["Indulgente","com, para com","O avô é indulgente com os netos."],
+["Junto","a, com, de","A casa fica junto ao rio."],
+["Justo","com, em, para com","O juiz foi justo com as partes."],
+["Medo","a, de","Ela tem medo de altura."],
+["Passível","de","O erro é passível de punição."],
+["Preferível","a","Ler é preferível a decorar."],
+["Prejudicial","a","Fumar é prejudicial à saúde."],
+["Propício","a","O clima é propício ao plantio."],
+["Próximo","a, de","Moro próximo da escola."],
+["Residente / Residência","em","Ele é residente na Rua das Flores."],
+["Respeito","a, com, para com, por","É preciso ter respeito pelos idosos."],
+["Satisfeito","com, de, em, por","Estou satisfeito com o serviço."],
+["(In)sensível","a","Ele é insensível a críticas."],
+["Simpatia","a, para com, por","Tenho simpatia por essa ideia."],
+["Útil","a, em, para","O app é útil para estudar."],
+["Vazio","de","Um discurso vazio de sentido."],
+["Vizinho","a, de, com","Meu sítio é vizinho ao dele."]
+];
+
+// [verbo, sentido, resposta, exemplo, dica]
+const VERBS = [
+["Abdicar", "", "Sem preposição ou de", "O rei abdicou do trono. / O rei abdicou sua nacionalidade.", "As duas formas estão corretas."],
+["Acarretar", "causar", "algo a alguém", "A falta de empenho acarretou reprovação ao aluno.", "“Acarretar em” não existe."],
+["Agradar", "fazer carinho", "Sem preposição", "A tia agrada os sobrinhos.", ""],
+["Agradar", "satisfazer", "a", "O espetáculo agradou ao público.", "“Desagradar” segue a mesma regência. Autores modernos também usam sem preposição quando o sujeito é uma pessoa."],
+["Agradar", "ser agradável", "Intransitivo", "A exibição do balé não agradou.", ""],
+["Agradecer", "", "algo a alguém", "Agradeci ao meu irmão a gentileza.", ""],
+["Aspirar", "almejar, desejar", "a", "O tenente sempre aspirou ao sucesso.", ""],
+["Aspirar", "cheirar, inalar", "Sem preposição", "O rapaz aspirou o perfume.", ""],
+["Assistir", "ver, presenciar", "a", "Ela assiste ao telejornal.", ""],
+["Assistir", "ajudar, socorrer", "Sem preposição", "O filho assistiu o pai durante a doença.", "É a forma preferencial."],
+["Assistir", "caber, pertencer", "a", "É um direito que assiste ao trabalhador.", ""],
+["Assistir", "morar, residir", "Intransitivo (lugar com em)", "Ele assiste no Rio de Janeiro.", ""],
+["Avisar", "comunicar", "algo a alguém ou alguém de algo", "Avisei a data aos alunos. / O apito avisa os garotos do fim do jogo.", "Mesma regência: aconselhar, certificar, cientificar, encarregar, impedir, incumbir, informar, notificar, prevenir, proibir."],
+["Chamar", "apelidar", "Sem preposição ou a", "Chamou o garoto de malandro. / Chamou à moça de boneca.", "Construções: Chamei Pedro (de) tolo / Chamei a Pedro (de) tolo."],
+["Chamar", "convocar, invocar", "Sem preposição ou por", "O técnico chamou os jogadores. / Chamaram pela polícia.", ""],
+["Chegar", "a um lugar", "a", "Chego ao trabalho às 7h.", "Na norma culta não se usa “chegar em”."],
+["Constar", "", "de ou em", "Seu nome consta da lista. / O nome não consta nos arquivos.", ""],
+["Custar", "ser difícil", "a", "Custou-me entender o erro.", "Não se usa “custei entender”."],
+["Dar", "entregar", "algo a alguém", "Ela deu um lanche aos filhos.", ""],
+["Dar à luz", "parir", "Sem preposição antes de quem nasce", "A mãe deu o bebê à luz.", "Dar alguém à luz."],
+["Entregar", "em um lugar", "em", "A farmácia entrega em domicílio.", "Não se usa “entregar a” um lugar."],
+["Esquecer", "sem pronome", "Sem preposição", "Ele esquece o passado.", "Não se usa “esqueci das histórias”."],
+["Esquecer-se", "com pronome", "de", "Esqueci-me do nome dela.", "Se tem pronome, tem preposição."],
+["Implicar", "envolver em algo", "em", "Ela implicou o amigo em fraudes.", "Também: implicar-se em assaltos."],
+["Implicar", "aborrecer", "com", "Ela implicava com o irmão.", ""],
+["Implicar", "acarretar", "Sem preposição", "Tal atitude implica punição.", "Não use “implicar em” nesse sentido."],
+["Informar", "comunicar", "alguém de/sobre algo ou algo a alguém", "Informou todos do ocorrido. / Informou a todos o ocorrido.", ""],
+["Ir", "a um lugar", "a", "Ela vai à praia.", "Na norma culta não se usa “ir em”."],
+["Lembrar", "sem pronome", "Sem preposição", "Ela lembrou o teste.", "Não se usa “lembrei da data”."],
+["Lembrar-se", "com pronome", "de", "Eu me lembro da minha infância.", ""],
+["Morar", "", "em", "Ele mora na Zona Sul.", ""],
+["Namorar", "", "Sem preposição", "Ela namora meu irmão.", "Na norma culta não se usa “namorar com”."],
+["Obedecer", "", "a", "As crianças obedecem às ordens.", "“Desobedecer” segue a mesma regra."],
+["Pagar", "", "algo a alguém", "Paguei a dívida ao meu amigo.", "“Pagamos ao amigo”, e não “o amigo”."],
+["Perdoar", "", "algo a alguém", "Ela perdoou os maus modos às crianças.", "“Ele perdoou ao jovem”, e não “o jovem”."],
+["Preferir", "", "algo a outra coisa", "Ele prefere leite a chá.", "Não se usa “prefiro mais... do que”."],
+["Proceder", "realizar", "a", "Eles procederam aos pagamentos.", ""],
+["Proceder", "vir, originar-se", "de", "Ela procede da Europa.", ""],
+["Proceder", "ter cabimento", "Intransitivo", "O recurso procede.", ""],
+["Querer", "desejar", "Sem preposição", "Ela quer um salário mais alto.", ""],
+["Querer", "amar, querer bem", "a", "A mãe quer bem ao filho.", ""],
+["Satisfazer", "", "Sem preposição ou a", "O serviço satisfez aos clientes.", ""],
+["Ser", "indicando quantidade", "Sem preposição", "Éramos três na sala.", "Não se usa “éramos em três”."],
+["Simpatizar", "", "com", "Ela simpatizou com a nova colega.", "Não é pronominal: nada de “simpatizou-se”."],
+["Usufruir", "", "Sem preposição ou de", "Eles usufruíram dos bens.", ""],
+["Visar", "mirar", "Sem preposição", "Ela visa um alvo.", ""],
+["Visar", "assinar, dar visto", "Sem preposição", "Ele visou o documento.", ""],
+["Visar", "objetivar", "a", "Ele visava aos altos postos.", "Antes de infinitivo a preposição é facultativa: visou (a) obter."],
+["Voltar", "a um lugar ou atividade", "a", "Ele voltou aos estudos.", "Na norma culta não se usa “voltar em”."]
+];
+
+const $ = id => document.getElementById(id);
+const ITEMS = [
+  ...CARDS.map(([w,a,ex]) => ({id:w, type:"n", word:w, sense:"", answer:a, example:ex, tip:""})),
+  ...VERBS.map(([w,s,a,ex,tip]) => ({id:"v:"+w+"|"+s, type:"v", word:w, sense:s, answer:a, example:ex, tip}))
+];
+const name = c => c.word + (c.sense ? ` (${c.sense})` : "");
+
+function load(key, fallback){ try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; } }
+function store(key, v){ try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
+
+let marks = load("regencia-progresso", {});   // id -> "ok" | "no"
+let notes = load("regencia-notas", {});       // id -> texto
+let off = new Set(load("regencia-desmarcados", []));
+let deck = [], i = 0, flipped = false, choice = null, options = [];
+
+function el(tag, cls, text){
+  const n = document.createElement(tag);
+  n.className = cls; n.textContent = text;
+  return n;
+}
+function shuffled(a){
+  a = a.slice();
+  for (let j = a.length - 1; j > 0; j--) {
+    const k = Math.floor(Math.random() * (j + 1));
+    [a[j], a[k]] = [a[k], a[j]];
+  }
+  return a;
+}
+const pool = () => ITEMS.filter(c => ($("type").value === "all" || c.type === $("type").value) && !off.has(c.id));
+const errors = () => pool().filter(c => marks[c.id] === "no");
+const quiz = () => $("mode").value === "quiz";
+
+// alternativas: a certa + 3 erradas do mesmo tipo, sem respostas "meio certas"
+function makeOptions(c){
+  const parts = s => s.split(/, | ou /);
+  const right = parts(c.answer);
+  const others = [...new Set(ITEMS.filter(x => x.type === c.type).map(x => x.answer))]
+    .filter(a => a !== c.answer && !parts(a).every(p => right.includes(p)));
+  return shuffled([c.answer, ...shuffled(others).slice(0, 3)]);
+}
+
+// chamado sempre que o cartão atual muda
+function show(){
+  flipped = false; choice = null;
+  const c = deck[i];
+  options = c ? makeOptions(c) : [];
+  $("noteBox").hidden = !c;
+  $("note").value = c ? notes[c.id] || "" : "";
+  render();
+}
+
+function render(){
+  const card = $("card"), c = deck[i];
+  const ok = pool().filter(x => marks[x.id] === "ok").length;
+  const no = errors().length;
+
+  $("fill").style.width = (deck.length ? i / deck.length * 100 : 0) + "%";
+  $("status").textContent = (c ? `Cartão ${i + 1} de ${deck.length}` : deck.length ? "Fim do baralho" : "Nenhum cartão") + ` · ✓ ${ok} · ✗ ${no}`;
+  card.classList.toggle("back", flipped);
+
+  if (!c) {
+    card.replaceChildren(
+      el("span","word", deck.length ? "Concluído! 🎉" : "Nada selecionado"),
+      el("span","hint", !deck.length ? "Marque cartões em “Escolher cartões”" : no ? "Toque aqui para revisar os erros" : "Toque aqui para recomeçar"));
+  } else if (flipped) {
+    card.replaceChildren(el("span","small",name(c)), el("span","preps",c.answer), el("span","example",c.example),
+      ...(c.tip ? [el("span","small",c.tip)] : []));
+  } else {
+    card.replaceChildren(el("span","small", c.type === "v" ? "Regência verbal" : "Regência nominal"),
+      el("span","word",c.word), ...(c.sense ? [el("span","hint",c.sense)] : []),
+      el("span","hint", quiz() ? "Escolha uma alternativa" : "Toque para ver a resposta"));
+  }
+
+  $("options").replaceChildren(...(c && quiz() ? options.map(a => {
+    const b = el("button","",a);
+    if (choice !== null) {
+      b.disabled = true;
+      if (a === c.answer) { b.className = "right"; b.textContent = "✓ " + a; }
+      else if (a === choice) { b.className = "wrongpick"; b.textContent = "✗ " + a; }
+    }
+    b.onclick = () => answer(a);
+    return b;
+  }) : []));
+
+  document.querySelector(".grade").hidden = quiz();
+  $("yes").disabled = $("no").disabled = !c || !flipped;
+  $("prev").disabled = i === 0;
+  $("next").disabled = !c;
+  $("wrong").disabled = no === 0;
+  $("noteTitle").textContent = "Anotação deste cartão" + (c && notes[c.id] ? " ✎" : "");
+}
+
+function start(cards){ deck = cards; i = 0; show(); }
+function answer(a){
+  if (choice !== null) return;
+  choice = a; flipped = true;
+  marks[deck[i].id] = a === deck[i].answer ? "ok" : "no";
+  store("regencia-progresso", marks); render();
+}
+function flip(){
+  if (!deck[i]) return start(errors().length ? shuffled(errors()) : pool());
+  if (quiz() && choice === null) return;
+  flipped = !flipped; render();
+}
+function move(d){ i = Math.max(0, Math.min(deck.length, i + d)); show(); }
+function grade(result){
+  if (quiz() || !flipped || !deck[i]) return;
+  marks[deck[i].id] = result; store("regencia-progresso", marks); move(1);
+}
+
+function noteList(){
+  $("notes").replaceChildren(...ITEMS.filter(c => notes[c.id]).map(c => {
+    const li = el("li","note","");
+    li.append(el("strong","",name(c)), "\n" + notes[c.id]);
+    return li;
+  }));
+}
+function picks(){
+  $("picks").replaceChildren(...ITEMS.map(c => {
+    const label = el("label","pick",""), box = document.createElement("input");
+    box.type = "checkbox"; box.checked = !off.has(c.id);
+    box.onchange = () => { box.checked ? off.delete(c.id) : off.add(c.id); store("regencia-desmarcados", [...off]); start(pool()); };
+    label.append(box, name(c) + (c.type === "v" ? " · verbal" : " · nominal"));
+    return label;
+  }));
+}
+function pickEvery(on){
+  off = new Set(on ? [] : ITEMS.map(c => c.id));
+  store("regencia-desmarcados", [...off]); picks(); start(pool());
+}
+
+$("card").onclick = flip;
+$("yes").onclick = () => grade("ok");
+$("no").onclick = () => grade("no");
+$("prev").onclick = () => move(-1);
+$("next").onclick = () => move(1);
+$("all").onclick = () => start(pool());
+$("shuffle").onclick = () => start(shuffled(deck));
+$("wrong").onclick = () => start(shuffled(errors()));
+$("type").onchange = () => { start(pool()); list(); };
+$("mode").onchange = () => show();
+$("pickAll").onclick = () => pickEvery(true);
+$("pickNone").onclick = () => pickEvery(false);
+$("reset").onclick = () => {
+  if (confirm("Apagar todos os acertos e erros? As anotações ficam.")) { marks = {}; store("regencia-progresso", marks); start(pool()); }
+};
+$("note").oninput = () => {
+  const id = deck[i].id;
+  if ($("note").value.trim()) notes[id] = $("note").value; else delete notes[id];
+  store("regencia-notas", notes); noteList(); render();
+};
+$("general").value = load("regencia-geral", "");
+$("general").oninput = () => store("regencia-geral", $("general").value);
+$("export").onclick = () => {
+  const text = [$("general").value, ...ITEMS.filter(c => notes[c.id]).map(c => name(c) + "\n" + notes[c.id])].filter(Boolean).join("\n\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type:"text/plain;charset=utf-8"}));
+  a.download = "anotacoes-regencia.txt"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+document.addEventListener("keydown", e => {
+  if (["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === "Space") {
+    if (["BUTTON","SUMMARY"].includes(e.target.tagName) && e.target.id !== "card") return;
+    e.preventDefault();
+    if (!e.repeat) flip();
+  }
+  else if (e.key === "ArrowRight") move(1);
+  else if (e.key === "ArrowLeft") move(-1);
+  else if (e.key === "1") grade("no");
+  else if (e.key === "2") grade("ok");
+});
+// evita que o espaço no cartão focado vire duas vezes
+$("card").addEventListener("keyup", e => { if (e.code === "Space") e.preventDefault(); });
+
+const norm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function list(){
+  const q = norm($("search").value.trim());
+  $("list").replaceChildren(...ITEMS
+    .filter(c => ($("type").value === "all" || c.type === $("type").value) && norm(name(c) + " " + c.answer).includes(q))
+    .map(c => {
+      const li = el("li","","");
+      li.append(el("strong","",name(c)), " – " + c.answer);
+      return li;
+    }));
+}
+$("search").oninput = list;
+
+picks();
+noteList();
+list();
+start(pool());
+</script>
+</body>
+</html>
